@@ -179,6 +179,7 @@
 
   /* Night / dim mode overlay */
   .dim-overlay {
+    --dim-op: 0.4;
     position: fixed; inset: 0; z-index: 9999;
     background: #000;
     display: none;
@@ -189,15 +190,20 @@
   .dim-overlay .dim-dot {
     width: 8px; height: 8px; border-radius: 50%;
     background: #1f6f54; margin-bottom: 20px;
+    opacity: var(--dim-op);
     animation: dimpulse 2.4s ease-in-out infinite;
   }
-  @keyframes dimpulse { 0%,100% { opacity: .15; } 50% { opacity: .6; } }
+  @keyframes dimpulse { 0%,100% { opacity: calc(var(--dim-op) * 0.35); } 50% { opacity: var(--dim-op); } }
   .dim-overlay .dim-freq {
     font-size: 1.3rem; font-variant-numeric: tabular-nums;
-    color: #1f3a30; letter-spacing: 1px;
+    color: #3aa884; letter-spacing: 1px; opacity: var(--dim-op);
   }
-  .dim-overlay .dim-state { font-size: .7rem; color: #16261f; margin-top: 6px; }
-  .dim-overlay .dim-hint { font-size: .72rem; color: #16261f; margin-top: 26px; }
+  .dim-overlay .dim-state { font-size: .7rem; color: #2a6f59; margin-top: 6px; opacity: var(--dim-op); }
+  .dim-overlay .dim-hint {
+    font-size: .72rem; color: #2a6f59; margin-top: 26px;
+    opacity: calc(var(--dim-op) * 0.7); transition: opacity .2s, color .2s;
+  }
+  .dim-overlay.armed .dim-hint { opacity: .75; color: #4fd0a8; }
 </style>
 </head>
 <body>
@@ -302,6 +308,10 @@
       screen locks).
     </div>
     <button class="btn" id="dimBtn" style="width:100%;margin-top:16px">🌙 Dim screen (night mode)</button>
+    <div class="slider-row">
+      <label><span>Night mode brightness</span><span id="dimBrightLabel">40%</span></label>
+      <input type="range" id="dimBright" min="0" max="100" step="1" value="40">
+    </div>
   </div>
 
   <footer>Web Audio API · runs entirely on your device</footer>
@@ -311,7 +321,7 @@
   <div class="dim-dot"></div>
   <div class="dim-freq" id="dimFreq">1000 Hz</div>
   <div class="dim-state" id="dimState">Off</div>
-  <div class="dim-hint">Tap anywhere to wake</div>
+  <div class="dim-hint" id="dimHint">Tap twice to wake</div>
 </div>
 
 <script>
@@ -368,6 +378,9 @@
   const dimOverlay = document.getElementById("dimOverlay");
   const dimFreq = document.getElementById("dimFreq");
   const dimState = document.getElementById("dimState");
+  const dimHint = document.getElementById("dimHint");
+  const dimBright = document.getElementById("dimBright");
+  const dimBrightLabel = document.getElementById("dimBrightLabel");
 
   const presetEls = PRESETS.map(function (p) {
     const el = document.createElement("button");
@@ -598,16 +611,45 @@
   }
 
   // --- dim / night mode ---
+  let lastDimTap = 0, armTimer = null;
+  const DIM_DOUBLE_MS = 600;
+
+  function applyDimBrightness() {
+    const v = parseInt(dimBright.value, 10);
+    dimOverlay.style.setProperty("--dim-op", (v / 100).toFixed(3));
+    dimBrightLabel.textContent = v + "%";
+  }
   function enterDim() {
     dimOverlay.classList.add("show");
     dimOverlay.setAttribute("aria-hidden", "false");
+    lastDimTap = 0;
+    dimHint.textContent = "Tap twice to wake";
   }
   function exitDim() {
-    dimOverlay.classList.remove("show");
+    dimOverlay.classList.remove("show", "armed");
     dimOverlay.setAttribute("aria-hidden", "true");
+    if (armTimer) clearTimeout(armTimer);
+  }
+  // Require two taps within the window to wake, so a stray touch won't exit.
+  function onDimTap() {
+    const now = Date.now();
+    if (now - lastDimTap < DIM_DOUBLE_MS) {
+      exitDim();
+      return;
+    }
+    lastDimTap = now;
+    dimOverlay.classList.add("armed");
+    dimHint.textContent = "Tap again to wake";
+    if (armTimer) clearTimeout(armTimer);
+    armTimer = setTimeout(function () {
+      dimOverlay.classList.remove("armed");
+      dimHint.textContent = "Tap twice to wake";
+      lastDimTap = 0;
+    }, DIM_DOUBLE_MS);
   }
   dimBtn.addEventListener("click", enterDim);
-  dimOverlay.addEventListener("click", exitDim);
+  dimOverlay.addEventListener("click", onDimTap);
+  dimBright.addEventListener("input", applyDimBrightness);
 
   // --- events ---
   powerBtn.addEventListener("click", togglePower);
@@ -655,6 +697,7 @@
   // init
   setFrequency(1000);
   updateSweepRange();
+  applyDimBrightness();
   updateStatus();
 
   // Register service worker for offline PWA use (ignored when opened from file://).
