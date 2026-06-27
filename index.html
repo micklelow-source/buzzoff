@@ -253,6 +253,18 @@
   </div>
 
   <div class="panel">
+    <p class="section-title">
+      <span>Keep screen awake</span>
+      <span class="toggle-btn" id="wakeState">on</span>
+    </p>
+    <div class="chips">
+      <button class="chip active" data-wake="on">On</button>
+      <button class="chip" data-wake="off">Off</button>
+    </div>
+    <p class="sub" id="wakeNote">While on, the tone is playing, your phone won't sleep so it keeps running. Needs iOS 16.4+ or a recent browser.</p>
+  </div>
+
+  <div class="panel">
     <div class="slider-row" style="margin-top:0">
       <label><span>Volume</span><span id="volLabel">30%</span></label>
       <input type="range" id="volSlider" min="0" max="100" step="1" value="30">
@@ -302,6 +314,8 @@
 
   let timerId = null, timerTickId = null, timerEndsAt = 0;
 
+  let wakeEnabled = true, wakeLock = null;
+
   // --- DOM ---
   const freqValue  = document.getElementById("freqValue");
   const statusEl   = document.getElementById("status");
@@ -318,6 +332,8 @@
   const sweepHighEl  = document.getElementById("sweepHigh");
   const sweepRangeLabel = document.getElementById("sweepRangeLabel");
   const timerReadout = document.getElementById("timerReadout");
+  const wakeStateEl = document.getElementById("wakeState");
+  const wakeNote = document.getElementById("wakeNote");
 
   const presetEls = PRESETS.map(function (p) {
     const el = document.createElement("button");
@@ -370,6 +386,7 @@
     isOn = true;
     applyVolume();
     if (sweepMode !== "off") startSweep();
+    requestWakeLock();
     updateStatus();
   }
 
@@ -382,6 +399,7 @@
       osc = null; gain = null;
     }
     isOn = false;
+    releaseWakeLock();
     updateStatus();
   }
 
@@ -517,6 +535,32 @@
     timerReadout.textContent = (h > 0 ? h + ":" + pad(m) : m) + ":" + pad(s);
   }
 
+  // --- wake lock (keep screen on) ---
+  const wakeSupported = ("wakeLock" in navigator);
+
+  async function requestWakeLock() {
+    if (!wakeSupported || !wakeEnabled || !isOn || wakeLock) return;
+    try {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", function () { wakeLock = null; });
+    } catch (e) { /* denied or not allowed in this context */ }
+  }
+  async function releaseWakeLock() {
+    if (wakeLock) { try { await wakeLock.release(); } catch (e) {} wakeLock = null; }
+  }
+  function setWake(mode) {
+    wakeEnabled = (mode === "on");
+    wakeStateEl.textContent = mode;
+    document.querySelectorAll('[data-wake]').forEach(function (c) {
+      c.classList.toggle("active", c.getAttribute("data-wake") === mode);
+    });
+    if (wakeEnabled) requestWakeLock(); else releaseWakeLock();
+  }
+
+  if (!wakeSupported) {
+    wakeNote.textContent = "Your browser doesn't support keeping the screen awake (needs iOS 16.4+ or a recent browser). The timer still works.";
+  }
+
   // --- events ---
   powerBtn.addEventListener("click", togglePower);
   cycleBtn.addEventListener("click", toggleCycle);
@@ -547,9 +591,17 @@
     if (e.code === "Space" && e.target.tagName !== "INPUT") { e.preventDefault(); togglePower(); }
   });
 
-  // Resume audio if iOS suspends it when returning to the app.
+  document.querySelectorAll('[data-wake]').forEach(function (c) {
+    c.addEventListener("click", function () { setWake(c.getAttribute("data-wake")); });
+  });
+
+  // Resume audio + re-acquire the wake lock when returning to the app
+  // (the screen lock is automatically released when the page is hidden).
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden && audioCtx && audioCtx.state === "suspended" && isOn) audioCtx.resume();
+    if (!document.hidden && isOn) {
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      requestWakeLock();
+    }
   });
 
   // init

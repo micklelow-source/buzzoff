@@ -12,6 +12,7 @@ your device using the Web Audio API — no data leaves the browser.
 - **Cycle mode** — auto-rotate through presets every 3 seconds.
 - **Sweep mode** — smoothly glide the pitch up and down (slow / medium / fast) across an adjustable range.
 - **Auto-shutoff timer** — 5 min to 8 hr with a live countdown, ideal for overnight.
+- **Keep screen awake** — optional Screen Wake Lock keeps the phone from sleeping while the tone plays (iOS 16.4+).
 - **Volume control** — starts low on purpose.
 - **Installable PWA** — "Add to Home Screen" for a full-screen, offline-capable app.
 
@@ -24,8 +25,9 @@ Open the hosted page, or run `index.html` locally in any modern browser.
 2. Tap **Share → Add to Home Screen**.
 3. Turn the side **silent switch** off and raise the volume, or you'll hear nothing.
 
-> iOS suspends web audio when the screen locks, so the web app can't run all
-> night with the phone asleep — keep the screen on, or use the timer.
+> With **Keep screen awake** on (iOS 16.4+), the screen stays lit while the tone
+> plays so it keeps running. If you manually lock the phone or the screen turns
+> off, iOS suspends web audio — the tone resumes when you reopen the app.
 
 ## Disclaimer
 
