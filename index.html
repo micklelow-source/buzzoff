@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>MosquitoBuzz</title>
+
+<!-- PWA / iOS home-screen app -->
+<meta name="theme-color" content="#0c1320">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MosquitoBuzz">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" href="icon.svg">
+
+<style>
+  :root {
+    --bg: #0c1320;
+    --panel: #131e30;
+    --panel-2: #1a2840;
+    --accent: #36e0a4;
+    --accent-2: #2bb4ff;
+    --danger: #ff5d6c;
+    --text: #e8f0ff;
+    --muted: #8a9bbd;
+    --ring: rgba(54, 224, 164, 0.35);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    background: radial-gradient(1200px 800px at 50% -10%, #16233a 0%, var(--bg) 60%);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+    -webkit-user-select: none; user-select: none;
+  }
+  .wrap {
+    max-width: 540px;
+    margin: 0 auto;
+    padding: max(28px, env(safe-area-inset-top)) 20px calc(60px + env(safe-area-inset-bottom));
+  }
+  header { text-align: center; margin-bottom: 22px; }
+  header h1 { margin: 0 0 4px; font-size: 1.6rem; letter-spacing: .5px; }
+  header .bug { font-size: 1.7rem; }
+  header p { margin: 0; color: var(--muted); font-size: .9rem; }
+
+  .panel {
+    background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 18px;
+    padding: 22px;
+    margin-bottom: 18px;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.35);
+  }
+
+  .freq-display { text-align: center; margin-bottom: 6px; }
+  .freq-display .value {
+    font-size: 3.2rem; font-weight: 700; line-height: 1;
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .freq-display .unit { font-size: 1.1rem; color: var(--muted); }
+  .freq-display .status {
+    margin-top: 6px; font-size: .85rem; color: var(--muted); min-height: 1.2em;
+  }
+  .status .dot {
+    display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+    background: #44506a; margin-right: 6px; vertical-align: middle;
+  }
+  .status.on .dot { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+
+  .power {
+    width: 130px; height: 130px; border-radius: 50%;
+    margin: 18px auto 6px;
+    display: flex; align-items: center; justify-content: center;
+    border: none; cursor: pointer;
+    background: radial-gradient(circle at 50% 35%, #25344f, #0f1828);
+    color: var(--text);
+    box-shadow: 0 0 0 4px rgba(255,255,255,0.04), 0 10px 30px rgba(0,0,0,0.45);
+    transition: transform .08s ease, box-shadow .2s ease;
+  }
+  .power:active { transform: scale(0.96); }
+  .power.on {
+    box-shadow: 0 0 0 4px var(--ring), 0 0 40px var(--ring), 0 10px 30px rgba(0,0,0,0.45);
+    background: radial-gradient(circle at 50% 35%, #16513d, #0d2a22);
+  }
+  .power svg { width: 52px; height: 52px; }
+  .power.on svg { color: var(--accent); }
+
+  .slider-row { margin-top: 20px; }
+  .slider-row label {
+    display: flex; justify-content: space-between;
+    font-size: .8rem; color: var(--muted); margin-bottom: 8px;
+  }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 8px; border-radius: 8px;
+    background: linear-gradient(90deg, var(--accent-2), var(--accent));
+    outline: none; margin: 8px 0;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 26px; height: 26px; border-radius: 50%;
+    background: #fff; cursor: pointer; border: 3px solid var(--accent);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: #fff; cursor: pointer; border: 3px solid var(--accent);
+  }
+
+  .cycle-row { display: flex; gap: 12px; margin-top: 18px; }
+  .btn {
+    flex: 1; padding: 14px 10px; border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: var(--panel-2); color: var(--text);
+    font-size: .95rem; font-weight: 600; cursor: pointer;
+    transition: transform .06s ease, background .15s ease, border-color .15s;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn:active { transform: scale(0.97); }
+  .btn.primary {
+    background: linear-gradient(90deg, var(--accent-2), var(--accent));
+    color: #06121d; border: none;
+  }
+  .btn.primary.active { filter: brightness(1.1); box-shadow: 0 0 20px var(--ring); }
+
+  .section-title {
+    font-size: .78rem; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--muted); margin: 0 0 12px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+
+  .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .preset {
+    padding: 12px 6px; border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: var(--panel-2); color: var(--text); cursor: pointer; text-align: center;
+    transition: transform .06s ease, border-color .15s, background .15s;
+  }
+  .preset:active { transform: scale(0.96); }
+  .preset:hover { border-color: var(--accent-2); }
+  .preset.active {
+    border-color: var(--accent);
+    background: linear-gradient(180deg, #1c3a32, #173028);
+    box-shadow: 0 0 16px var(--ring);
+  }
+  .preset .hz { font-size: 1.15rem; font-weight: 700; }
+  .preset .lbl { font-size: .68rem; color: var(--muted); margin-top: 2px; }
+
+  /* Chip rows (sweep + timer) */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    padding: 9px 14px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.1);
+    background: var(--panel-2); color: var(--text);
+    font-size: .85rem; font-weight: 600; cursor: pointer;
+    transition: transform .06s ease, border-color .15s, background .15s;
+  }
+  .chip:active { transform: scale(0.96); }
+  .chip.active {
+    border-color: var(--accent); color: #06121d;
+    background: linear-gradient(90deg, var(--accent-2), var(--accent));
+  }
+  .toggle-btn { font-size: .72rem; color: var(--muted); }
+
+  .sub { font-size: .76rem; color: var(--muted); margin: 12px 0 0; line-height: 1.4; }
+  .timer-readout { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 700; }
+
+  .note {
+    font-size: .76rem; color: var(--muted); line-height: 1.5; margin-top: 18px;
+    background: rgba(255,255,255,0.03);
+    border-left: 3px solid var(--accent-2); padding: 12px 14px; border-radius: 8px;
+  }
+  footer { text-align: center; color: var(--muted); font-size: .72rem; margin-top: 26px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="bug">🦟🚫</div>
+    <h1>MosquitoBuzz</h1>
+    <p>Anti-mosquito tone generator</p>
+  </header>
+
+  <div class="panel">
+    <div class="freq-display">
+      <span class="value" id="freqValue">1000</span>
+      <span class="unit">Hz</span>
+      <div class="status" id="status"><span class="dot"></span>Off</div>
+    </div>
+
+    <button class="power" id="powerBtn" aria-label="Power on/off">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2v10"></path>
+        <path d="M18.4 6.6a9 9 0 1 1-12.77.04"></path>
+      </svg>
+    </button>
+
+    <div class="slider-row">
+      <label><span>Fine tune frequency</span><span>100 – 22,000 Hz</span></label>
+      <input type="range" id="freqSlider" min="100" max="22000" step="50" value="1000">
+    </div>
+
+    <div class="cycle-row">
+      <button class="btn" id="prevBtn">‹ Prev</button>
+      <button class="btn primary" id="cycleBtn">⟳ Cycle</button>
+      <button class="btn" id="nextBtn">Next ›</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <p class="section-title">Preset frequencies</p>
+    <div class="presets" id="presetGrid"></div>
+  </div>
+
+  <div class="panel">
+    <p class="section-title">
+      <span>Sweep mode</span>
+      <span class="toggle-btn" id="sweepState">off</span>
+    </p>
+    <div class="chips">
+      <button class="chip" data-sweep="off">Off</button>
+      <button class="chip" data-sweep="slow">Slow glide</button>
+      <button class="chip" data-sweep="med">Medium</button>
+      <button class="chip" data-sweep="fast">Fast</button>
+    </div>
+    <div class="slider-row">
+      <label><span>Sweep range</span><span id="sweepRangeLabel">300 – 18,000 Hz</span></label>
+      <input type="range" id="sweepLow"  min="100" max="10000" step="50" value="300">
+      <input type="range" id="sweepHigh" min="2000" max="22000" step="50" value="18000">
+    </div>
+    <p class="sub">Smoothly glides up and down across the range so a mosquito can't settle on one pitch.</p>
+  </div>
+
+  <div class="panel">
+    <p class="section-title">
+      <span>Auto-shutoff timer</span>
+      <span class="timer-readout" id="timerReadout"></span>
+    </p>
+    <div class="chips">
+      <button class="chip active" data-min="0">Off</button>
+      <button class="chip" data-min="5">5 min</button>
+      <button class="chip" data-min="15">15 min</button>
+      <button class="chip" data-min="30">30 min</button>
+      <button class="chip" data-min="60">1 hr</button>
+      <button class="chip" data-min="480">8 hr</button>
+    </div>
+    <p class="sub">Turns the sound off automatically after the selected time. Great for overnight.</p>
+  </div>
+
+  <div class="panel">
+    <div class="slider-row" style="margin-top:0">
+      <label><span>Volume</span><span id="volLabel">30%</span></label>
+      <input type="range" id="volSlider" min="0" max="100" step="1" value="30">
+    </div>
+    <div class="note">
+      <strong>How it works:</strong> this plays a continuous tone through your speakers across
+      frequencies often associated with deterring mosquitoes. Effectiveness varies and isn't
+      scientifically guaranteed — treat it as an experiment. High tones (15&nbsp;kHz+) can be
+      loud to kids and pets, so start quiet.
+      <br><br>
+      <strong>On iPhone:</strong> if you hear nothing, flip the side <em>silent switch</em> off
+      and turn up the volume. To keep playing, keep the screen on (iOS pauses web audio when the
+      screen locks).
+    </div>
+  </div>
+
+  <footer>Web Audio API · runs entirely on your device</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const PRESETS = [
+    { hz: 1000,  lbl: "Default" },
+    { hz: 600,   lbl: "Wing-beat" },
+    { hz: 5000,  lbl: "High" },
+    { hz: 9000,  lbl: "Very high" },
+    { hz: 12000, lbl: "Ultra" },
+    { hz: 15000, lbl: "Repel" },
+    { hz: 17000, lbl: "Repel+" },
+    { hz: 20000, lbl: "Max" },
+    { hz: 22000, lbl: "Ceiling" },
+  ];
+
+  const SWEEP_SPEEDS = { slow: 16000, med: 8000, fast: 3500 }; // ms per full up+down cycle
+
+  // --- state ---
+  let audioCtx = null, osc = null, gain = null;
+  let isOn = false, currentFreq = 1000, volume = 0.30;
+
+  let cycling = false, cycleTimer = null, cycleIndex = 0;
+  const CYCLE_INTERVAL_MS = 3000;
+
+  let sweepMode = "off", sweepRAF = null, sweepStart = 0;
+  let sweepLow = 300, sweepHigh = 18000;
+
+  let timerId = null, timerTickId = null, timerEndsAt = 0;
+
+  // --- DOM ---
+  const freqValue  = document.getElementById("freqValue");
+  const statusEl   = document.getElementById("status");
+  const powerBtn   = document.getElementById("powerBtn");
+  const freqSlider = document.getElementById("freqSlider");
+  const volSlider  = document.getElementById("volSlider");
+  const volLabel   = document.getElementById("volLabel");
+  const cycleBtn   = document.getElementById("cycleBtn");
+  const prevBtn    = document.getElementById("prevBtn");
+  const nextBtn    = document.getElementById("nextBtn");
+  const presetGrid = document.getElementById("presetGrid");
+  const sweepStateEl = document.getElementById("sweepState");
+  const sweepLowEl   = document.getElementById("sweepLow");
+  const sweepHighEl  = document.getElementById("sweepHigh");
+  const sweepRangeLabel = document.getElementById("sweepRangeLabel");
+  const timerReadout = document.getElementById("timerReadout");
+
+  const presetEls = PRESETS.map(function (p) {
+    const el = document.createElement("button");
+    el.className = "preset";
+    el.innerHTML = '<div class="hz">' + formatHz(p.hz) + '</div><div class="lbl">' + p.lbl + '</div>';
+    el.addEventListener("click", function () {
+      stopCycle(); stopSweep();
+      setFrequency(p.hz);
+      if (!isOn) powerOn();
+    });
+    presetGrid.appendChild(el);
+    return el;
+  });
+
+  function formatHz(hz) {
+    return hz >= 1000 ? (hz / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 }) + "k" : String(hz);
+  }
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  }
+
+  function setFrequency(hz, fromSweep) {
+    currentFreq = hz;
+    freqValue.textContent = Math.round(hz).toLocaleString();
+    if (!fromSweep) freqSlider.value = hz;
+    if (osc) osc.frequency.setValueAtTime(hz, audioCtx.currentTime);
+    presetEls.forEach(function (el, i) {
+      el.classList.toggle("active", !fromSweep && PRESETS[i].hz === hz);
+    });
+  }
+
+  function applyVolume() {
+    if (gain) gain.gain.setTargetAtTime(isOn ? volume : 0, audioCtx.currentTime, 0.02);
+  }
+
+  function powerOn() {
+    ensureAudio();
+    osc = audioCtx.createOscillator();
+    gain = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(currentFreq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0, audioCtx.currentTime);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start();
+    isOn = true;
+    applyVolume();
+    if (sweepMode !== "off") startSweep();
+    updateStatus();
+  }
+
+  function powerOff() {
+    stopCycle(); stopSweep(); clearTimer();
+    if (osc) {
+      gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.02);
+      const o = osc;
+      setTimeout(function () { try { o.stop(); } catch (e) {} }, 80);
+      osc = null; gain = null;
+    }
+    isOn = false;
+    updateStatus();
+  }
+
+  function togglePower() { isOn ? powerOff() : powerOn(); }
+
+  function updateStatus() {
+    powerBtn.classList.toggle("on", isOn);
+    statusEl.classList.toggle("on", isOn);
+    let txt = "Off";
+    if (isOn) {
+      if (sweepMode !== "off") txt = "Sweeping";
+      else if (cycling) txt = "Cycling";
+      else txt = "Playing";
+    }
+    statusEl.innerHTML = '<span class="dot"></span>' + txt;
+  }
+
+  // --- cycling ---
+  function startCycle() {
+    stopSweep();
+    if (!isOn) powerOn();
+    cycling = true;
+    cycleBtn.classList.add("active");
+    cycleBtn.textContent = "⏸ Stop";
+    stepCycle(0);
+    cycleTimer = setInterval(function () { stepCycle(1); }, CYCLE_INTERVAL_MS);
+    updateStatus();
+  }
+  function stepCycle(advance) {
+    cycleIndex = (cycleIndex + advance + PRESETS.length) % PRESETS.length;
+    setFrequency(PRESETS[cycleIndex].hz);
+  }
+  function stopCycle() {
+    if (cycleTimer) clearInterval(cycleTimer);
+    cycleTimer = null;
+    if (cycling) {
+      cycling = false;
+      cycleBtn.classList.remove("active");
+      cycleBtn.textContent = "⟳ Cycle";
+      updateStatus();
+    }
+  }
+  function toggleCycle() { cycling ? stopCycle() : startCycle(); }
+
+  function manualStep(advance) {
+    stopCycle(); stopSweep();
+    let idx = PRESETS.findIndex(function (p) { return p.hz === currentFreq; });
+    if (idx === -1) idx = 0;
+    cycleIndex = (idx + advance + PRESETS.length) % PRESETS.length;
+    setFrequency(PRESETS[cycleIndex].hz);
+    if (!isOn) powerOn();
+  }
+
+  // --- sweep ---
+  function setSweepMode(mode) {
+    sweepMode = mode;
+    sweepStateEl.textContent = mode;
+    document.querySelectorAll('[data-sweep]').forEach(function (c) {
+      c.classList.toggle("active", c.getAttribute("data-sweep") === mode);
+    });
+    if (mode === "off") { stopSweep(); return; }
+    stopCycle();
+    if (!isOn) powerOn();
+    startSweep();
+  }
+  function startSweep() {
+    if (sweepMode === "off") return;
+    cancelAnimationFrame(sweepRAF);
+    sweepStart = performance.now();
+    const period = SWEEP_SPEEDS[sweepMode];
+    function tick(now) {
+      const t = ((now - sweepStart) % period) / period; // 0..1
+      // triangle 0->1->0 mapped logarithmically for a natural pitch glide
+      const tri = t < 0.5 ? t * 2 : (1 - t) * 2;
+      const lo = Math.log(sweepLow), hi = Math.log(sweepHigh);
+      const freq = Math.exp(lo + (hi - lo) * tri);
+      setFrequency(freq, true);
+      sweepRAF = requestAnimationFrame(tick);
+    }
+    sweepRAF = requestAnimationFrame(tick);
+    updateStatus();
+  }
+  function stopSweep() {
+    cancelAnimationFrame(sweepRAF);
+    sweepRAF = null;
+    if (sweepMode !== "off") {
+      sweepMode = "off";
+      sweepStateEl.textContent = "off";
+      document.querySelectorAll('[data-sweep]').forEach(function (c) {
+        c.classList.toggle("active", c.getAttribute("data-sweep") === "off");
+      });
+    }
+    updateStatus();
+  }
+
+  function updateSweepRange() {
+    sweepLow = parseInt(sweepLowEl.value, 10);
+    sweepHigh = parseInt(sweepHighEl.value, 10);
+    if (sweepHigh <= sweepLow) sweepHigh = sweepLow + 500;
+    sweepRangeLabel.textContent = sweepLow.toLocaleString() + " – " + sweepHigh.toLocaleString() + " Hz";
+  }
+
+  // --- timer ---
+  function clearTimer() {
+    if (timerId) clearTimeout(timerId);
+    if (timerTickId) clearInterval(timerTickId);
+    timerId = null; timerTickId = null; timerEndsAt = 0;
+    timerReadout.textContent = "";
+    document.querySelectorAll('[data-min]').forEach(function (c) {
+      c.classList.toggle("active", c.getAttribute("data-min") === "0");
+    });
+  }
+  function setTimer(minutes) {
+    if (timerId) clearTimeout(timerId);
+    if (timerTickId) clearInterval(timerTickId);
+    document.querySelectorAll('[data-min]').forEach(function (c) {
+      c.classList.toggle("active", parseInt(c.getAttribute("data-min"), 10) === minutes);
+    });
+    if (minutes === 0) { clearTimer(); return; }
+    if (!isOn) powerOn();
+    timerEndsAt = Date.now() + minutes * 60000;
+    timerId = setTimeout(function () { powerOff(); }, minutes * 60000);
+    tickTimer();
+    timerTickId = setInterval(tickTimer, 1000);
+  }
+  function tickTimer() {
+    const ms = Math.max(0, timerEndsAt - Date.now());
+    const total = Math.round(ms / 1000);
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const pad = function (n) { return n < 10 ? "0" + n : "" + n; };
+    timerReadout.textContent = (h > 0 ? h + ":" + pad(m) : m) + ":" + pad(s);
+  }
+
+  // --- events ---
+  powerBtn.addEventListener("click", togglePower);
+  cycleBtn.addEventListener("click", toggleCycle);
+  prevBtn.addEventListener("click", function () { manualStep(-1); });
+  nextBtn.addEventListener("click", function () { manualStep(1); });
+
+  freqSlider.addEventListener("input", function () {
+    stopCycle(); stopSweep();
+    setFrequency(parseInt(freqSlider.value, 10));
+  });
+
+  volSlider.addEventListener("input", function () {
+    volume = parseInt(volSlider.value, 10) / 100;
+    volLabel.textContent = volSlider.value + "%";
+    applyVolume();
+  });
+
+  document.querySelectorAll('[data-sweep]').forEach(function (c) {
+    c.addEventListener("click", function () { setSweepMode(c.getAttribute("data-sweep")); });
+  });
+  document.querySelectorAll('[data-min]').forEach(function (c) {
+    c.addEventListener("click", function () { setTimer(parseInt(c.getAttribute("data-min"), 10)); });
+  });
+  sweepLowEl.addEventListener("input", updateSweepRange);
+  sweepHighEl.addEventListener("input", updateSweepRange);
+
+  document.addEventListener("keydown", function (e) {
+    if (e.code === "Space" && e.target.tagName !== "INPUT") { e.preventDefault(); togglePower(); }
+  });
+
+  // Resume audio if iOS suspends it when returning to the app.
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && audioCtx && audioCtx.state === "suspended" && isOn) audioCtx.resume();
+  });
+
+  // init
+  setFrequency(1000);
+  updateSweepRange();
+  updateStatus();
+
+  // Register service worker for offline PWA use (ignored when opened from file://).
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+})();
+</script>
+</body>
+</html>
