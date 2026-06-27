@@ -1,5 +1,5 @@
 /* Simple offline cache so the app works without a connection once installed. */
-const CACHE = "mosquitobuzz-v2";
+const CACHE = "mosquitobuzz-v3";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", function (e) {

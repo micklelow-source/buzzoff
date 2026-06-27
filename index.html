@@ -176,6 +176,28 @@
     border-left: 3px solid var(--accent-2); padding: 12px 14px; border-radius: 8px;
   }
   footer { text-align: center; color: var(--muted); font-size: .72rem; margin-top: 26px; }
+
+  /* Night / dim mode overlay */
+  .dim-overlay {
+    position: fixed; inset: 0; z-index: 9999;
+    background: #000;
+    display: none;
+    flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  .dim-overlay.show { display: flex; }
+  .dim-overlay .dim-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #1f6f54; margin-bottom: 20px;
+    animation: dimpulse 2.4s ease-in-out infinite;
+  }
+  @keyframes dimpulse { 0%,100% { opacity: .15; } 50% { opacity: .6; } }
+  .dim-overlay .dim-freq {
+    font-size: 1.3rem; font-variant-numeric: tabular-nums;
+    color: #1f3a30; letter-spacing: 1px;
+  }
+  .dim-overlay .dim-state { font-size: .7rem; color: #16261f; margin-top: 6px; }
+  .dim-overlay .dim-hint { font-size: .72rem; color: #16261f; margin-top: 26px; }
 </style>
 </head>
 <body>
@@ -279,9 +301,17 @@
       and turn up the volume. To keep playing, keep the screen on (iOS pauses web audio when the
       screen locks).
     </div>
+    <button class="btn" id="dimBtn" style="width:100%;margin-top:16px">🌙 Dim screen (night mode)</button>
   </div>
 
   <footer>Web Audio API · runs entirely on your device</footer>
+</div>
+
+<div class="dim-overlay" id="dimOverlay" aria-hidden="true">
+  <div class="dim-dot"></div>
+  <div class="dim-freq" id="dimFreq">1000 Hz</div>
+  <div class="dim-state" id="dimState">Off</div>
+  <div class="dim-hint">Tap anywhere to wake</div>
 </div>
 
 <script>
@@ -334,6 +364,10 @@
   const timerReadout = document.getElementById("timerReadout");
   const wakeStateEl = document.getElementById("wakeState");
   const wakeNote = document.getElementById("wakeNote");
+  const dimBtn = document.getElementById("dimBtn");
+  const dimOverlay = document.getElementById("dimOverlay");
+  const dimFreq = document.getElementById("dimFreq");
+  const dimState = document.getElementById("dimState");
 
   const presetEls = PRESETS.map(function (p) {
     const el = document.createElement("button");
@@ -363,6 +397,7 @@
   function setFrequency(hz, fromSweep) {
     currentFreq = hz;
     freqValue.textContent = Math.round(hz).toLocaleString();
+    dimFreq.textContent = Math.round(hz).toLocaleString() + " Hz";
     if (!fromSweep) freqSlider.value = hz;
     if (osc) osc.frequency.setValueAtTime(hz, audioCtx.currentTime);
     presetEls.forEach(function (el, i) {
@@ -415,6 +450,7 @@
       else txt = "Playing";
     }
     statusEl.innerHTML = '<span class="dot"></span>' + txt;
+    dimState.textContent = txt;
   }
 
   // --- cycling ---
@@ -560,6 +596,18 @@
   if (!wakeSupported) {
     wakeNote.textContent = "Your browser doesn't support keeping the screen awake (needs iOS 16.4+ or a recent browser). The timer still works.";
   }
+
+  // --- dim / night mode ---
+  function enterDim() {
+    dimOverlay.classList.add("show");
+    dimOverlay.setAttribute("aria-hidden", "false");
+  }
+  function exitDim() {
+    dimOverlay.classList.remove("show");
+    dimOverlay.setAttribute("aria-hidden", "true");
+  }
+  dimBtn.addEventListener("click", enterDim);
+  dimOverlay.addEventListener("click", exitDim);
 
   // --- events ---
   powerBtn.addEventListener("click", togglePower);
